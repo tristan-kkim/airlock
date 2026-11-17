@@ -99,6 +99,9 @@ class DemoSettings:
     trusted_proxy_hops: int = 0
     # Or from a header the platform proxy sets itself (e.g. Fly-Client-IP). Takes precedence.
     client_ip_header: str = ""
+    # Operator access log: one JSON line of request metadata per request, never a body. Empty = off.
+    visit_log: str = ""
+    visit_log_max_bytes: int = 50_000_000
     # Shown in the banner and runbook smoke test; empty until the URL exists.
     public_url: str = ""
     quickstart_url: str = README_QUICKSTART_URL
@@ -147,5 +150,7 @@ def load_demo_settings(env: Mapping[str, str] | None = None) -> DemoSettings:
         presets=presets,  # type: ignore[arg-type]
         trusted_proxy_hops=_int(env, "AIRLOCK_DEMO_TRUSTED_PROXY_HOPS", 0),
         client_ip_header=(env.get("AIRLOCK_DEMO_CLIENT_IP_HEADER") or "").strip().lower(),
+        visit_log=(env.get("AIRLOCK_DEMO_VISIT_LOG") or "").strip(),
+        visit_log_max_bytes=_int(env, "AIRLOCK_DEMO_VISIT_LOG_MAX_BYTES", 50_000_000, 1),
         public_url=(env.get("AIRLOCK_DEMO_PUBLIC_URL") or "").strip(),
     )

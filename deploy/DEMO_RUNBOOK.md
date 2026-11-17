@@ -17,6 +17,7 @@ browser ─▶ HTTPS (platform-managed) ─▶ container :8801  airlock serve  (
 
 - **Detector backend.** The default image (`--target demo`) uses the cloud detector adapter (`airlock/demo/cloud_detector.py`). Raw demo input reaches Nemotron-3-Nano-30B-A3B on Token Factory before redaction. That is acceptable only because presets are fictional and the banner tells visitors not to paste real data. The `sidecar` target runs llama.cpp with Nemotron-3-Nano-4B inside the container instead: detection stays on the demo server, but it needs about 4 GB RAM and CPU inference is slower (not measured on Nebius CPUs). `AIRLOCK_DETECTOR_BACKEND=cloud` is refused unless `AIRLOCK_DEMO=1`.
 - **State.** Everything lives in memory: sessions, rate-limit windows, the daily budget. Run exactly **one** instance and never scale to zero. A restart resets the budget counters and drops every session, which is harmless for a demo.
+- **Visit log (optional).** With `AIRLOCK_DEMO_VISIT_LOG=<path>` the gateway appends one JSON line per request: UTC time, client IP, method, path, a hash of the session id, User-Agent, Referer, Accept-Language and the Fly region. It never writes a request body or the cookie. `/healthz`, `/readyz` and requests rejected by the Host check or the per-IP request limit are not logged. Unset, nothing is written. On Fly.io the file is on the `visits` volume (`fly.toml`); the volume mounts owned by root, so run `fly ssh console -a <app> -C "chown 10001:10001 /data"` once after creating it. Read it with `fly ssh console -a <app> -C "cat /data/visits.jsonl"`.
 - **Guards** (defaults in `deploy/demo.env`):
 
   | Guard | Default |
@@ -277,5 +278,6 @@ curl -s https://<url>/demo/status | jq .budget             # requests / cloud_ca
 |---|---|---|
 | 2026-10-02 | First deploy of `airlock-egress` from the working tree at `2812f75` plus the app name in `fly.toml`; no secrets set yet | `https://airlock-egress.fly.dev`, 1 machine in `ams`, `/readyz` check passing. `smoke_test.sh`: all free checks pass except `readyz live configured` (expected without `NEBIUS_API_KEY`). Presets serve their recorded runs (`fallback_reason: live_error`); free text is blocked with `local_detector_unavailable:CloudDetectorNotConfigured` |
 | 2026-10-02 | Redeploy (machine version 2) with the five presets re-recorded on the current code and the empty-`finish` fix | `/readyz` passing, `recorded_presets 5/5`; the agent preset serves the recording of 2026-10-02T01:44Z. Still no secrets: recorded runs only |
+| 2026-11-17 | Redeploy with the visit log on (`AIRLOCK_DEMO_VISIT_LOG=/data/visits.jsonl`, 1 GB volume `visits`); `NEBIUS_API_KEY` set since 2026-10-03 | `/readyz` passing, `recorded_presets 5/5`; `smoke_test.sh --live` passes, the live preset ran live |
 
-The deployed code is tagged `demo-2026-10`. Still open: set `NEBIUS_API_KEY` and `TAVILY_API_KEY` (demo-only keys, section 2), then run `smoke_test.sh --live`; cost alarms (section 6).
+The code deployed until 2026-11-17 is tagged `demo-2026-10`; the 2026-11-17 deploy is that code plus the visit log commit on `main`. Still open: `TAVILY_API_KEY` (demo-only key, section 2); cost alarms (section 6).

@@ -445,6 +445,7 @@ class DemoGateway:
         sid, new_cookie = self._session_id(scope)
         send = self._with_cookie(send, sid, scope) if new_cookie else send
         scope["airlock_demo"] = {"ip": ip, "sid": sid}
+        self._log_visit(scope, ip, sid, method, path)
 
         costly = _matches(COSTLY_ROUTES, method, path)
         site = _matches(SITE_ROUTES, method, path)
@@ -528,6 +529,35 @@ class DemoGateway:
             "sessions": len(self.sessions),
             "uptime_s": int(time.time() - self.started),
         }
+
+    def _log_visit(self, scope: Scope, ip: str, sid: str, method: str, path: str) -> None:
+        """Append request metadata to the operator access log. Never a body or the cookie itself.
+
+        A failed write must not fail the request.
+        """
+        target = self.demo.visit_log
+        if not target:
+            return
+        line = json.dumps(
+            {
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "ip": ip,
+                "method": method,
+                "path": path[:200],
+                "session": hashlib.sha256(sid.encode()).hexdigest()[:12],
+                "ua": _header(scope, b"user-agent")[:300],
+                "referer": _header(scope, b"referer")[:300],
+                "lang": _header(scope, b"accept-language")[:80],
+                "region": _header(scope, b"fly-region")[:16],
+            },
+            ensure_ascii=False,
+        )
+        try:
+            with open(target, "a", encoding="utf-8") as fh:
+                if fh.tell() < self.demo.visit_log_max_bytes:
+                    fh.write(line + "\n")
+        except OSError:
+            pass
 
     def _session_id(self, scope: Scope) -> tuple[str, bool]:
         cookie = SimpleCookie()
