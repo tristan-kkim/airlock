@@ -523,3 +523,31 @@ def test_detector_failure_in_live_preset_serves_recorded_run(demo_client, harnes
     data = client.post("/demo/presets/chat-medical-en/run", json={}).json()
     assert data["source"] == "recorded" and data["fallback_reason"] == "live_error"
     assert harness.upstream_requests == []
+
+
+def test_visit_log_records_metadata_only(demo_client, tmp_path):
+    log = tmp_path / "visits.jsonl"
+    client = demo_client(visit_log=str(log))
+    client.get("/readyz")  # probes are not logged
+    client.get("/", headers={"user-agent": "probe/1.0", "referer": "https://devpost.com/x"})
+    chat(client)
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [(r["method"], r["path"]) for r in rows] == [
+        ("GET", "/"),
+        ("POST", "/v1/chat/completions"),
+    ]
+    assert rows[0]["ua"] == "probe/1.0" and rows[0]["referer"] == "https://devpost.com/x"
+    assert rows[0]["ip"] and len(rows[1]["session"]) == 12
+    raw = log.read_text()
+    assert "Jane" not in raw and client.cookies.get(COOKIE_NAME) not in raw
+
+
+def test_visit_log_off_by_default_and_unwritable_path_is_ignored(demo_client, tmp_path):
+    assert load_demo_settings({"AIRLOCK_DEMO": "1"}).visit_log == ""
+    client = demo_client(visit_log=str(tmp_path / "missing" / "visits.jsonl"))
+    assert client.get("/").status_code == 200
+    capped = tmp_path / "capped.jsonl"
+    client = demo_client(visit_log=str(capped), visit_log_max_bytes=1)
+    client.get("/")
+    client.get("/")
+    assert len(capped.read_text().splitlines()) == 1

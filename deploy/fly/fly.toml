@@ -29,6 +29,11 @@ primary_region = "ams"        # near Token Factory eu-north1, where the detector
   AIRLOCK_DEMO_DAILY_CLOUD_CALLS = "1200"
   AIRLOCK_DEMO_SESSION_TTL_S = "1800"
   AIRLOCK_DEMO_PRESETS = "auto"
+  AIRLOCK_DEMO_VISIT_LOG = "/data/visits.jsonl"
+
+[mounts]
+  source = "visits"
+  destination = "/data"
 
 [http_service]
   internal_port = 8801
